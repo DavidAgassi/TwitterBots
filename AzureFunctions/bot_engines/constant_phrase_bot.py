@@ -4,6 +4,7 @@ import logging
 from datetime import datetime
 from azure.storage.blob import BlobServiceClient
 
+
 class ConstantPhraseBot:
     def __init__(self, config):
         """
@@ -33,6 +34,28 @@ class ConstantPhraseBot:
         self.overrides_blob_name = f"{self.bot_name}_overrides.json"
         self.enabled_blob_name = f"{self.bot_name}_enabled.json"
         self._ensure_container_exists()
+
+    def _log_twitter_error(self, e, phrase):
+        """Log HTTP status and response details for Tweepy/Twitter errors."""
+        status_code = None
+        response_text = None
+        api_errors = None
+
+        response = getattr(e, 'response', None)
+        if response is not None:
+            status_code = getattr(response, 'status_code', None)
+            response_text = getattr(response, 'text', None)
+
+        api_errors = getattr(e, 'api_errors', None)
+
+        logging.error(
+            "Twitter post failed. status_code=%s, error=%s, api_errors=%s, response=%s, phrase=%s",
+            status_code,
+            str(e),
+            api_errors,
+            response_text,
+            phrase
+        )
 
     # ============================================================================
     # Infrastructure & State Management
@@ -168,18 +191,27 @@ class ConstantPhraseBot:
             logging.info(f"Tweet posted successfully: {phrase}")
             logging.info(f"Tweet ID: {response.data['id']}")
             return True
+        except tweepy.TweepyException as e:
+            self._log_twitter_error(e, phrase)
+            return False
         except Exception as e:
-            logging.error(f"Error posting tweet: {e}")
+            logging.error("Unexpected error posting tweet: %s", e)
             return False
 
     def run(self):
-        """Main run method - checks time and posts if appropriate"""
+        """Main run method.
+
+        Returns:
+            True: tweet attempted and succeeded
+            False: tweet attempted and failed
+            None: skipped (disabled or not target time)
+        """
         if not self.is_enabled():
             logging.info('Bot is disabled via kill switch')
-            return False
+            return None
 
         if not self.is_target_time():
-            return False
+            return None
 
         return self.post_tweet()
 

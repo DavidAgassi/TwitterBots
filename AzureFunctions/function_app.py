@@ -100,7 +100,9 @@ def bibi_quit_timer(mytimer: func.TimerRequest) -> None:
 
     config = _get_bibi_quit_config()
     bot = ConstantPhraseBot(config)
-    bot.run()
+    result = bot.run()
+    if result is False:
+        raise RuntimeError('DidBiBiQuitToday tweet attempt failed; check Twitter error logs for status/response details')
 
 
 @app.route(route="api/bibi", methods=["GET", "POST"], auth_level=func.AuthLevel.ANONYMOUS)
