@@ -86,13 +86,13 @@ def gilgamesh_timer(mytimer: func.TimerRequest) -> None:
 # Bluesky — Tehilim and Gilgamesh only
 # Staggered every 6 hours so the two accounts do not post in the same minute.
 # Bios say "מפרסם" where the Twitter bios said "מצייץ".
+# The creator credit is David's Bluesky handle, not the X handle @owl_fruit.
 # =============================================================================
 
 def _tehilim_bsky_config():
-    # Credit handle is interpolated before the chapter placeholder is filled.
+    # Chapter label is filled later with str.format. The creator credit is fixed.
     description_template = (
-        "מפרסם תהילים להצלת עם ישראל. עכשיו במזמור {}'. בוט מאת @%s"
-        % os.environ["TEHILIM_CREDIT_CREATOR"]
+        "מפרסם תהילים להצלת עם ישראל. עכשיו במזמור {}'. בוט מאת @owl-fruit.bsky.social"
     )
     return {
         "handle": os.environ.get("TEHILIM_BSKY_HANDLE"),
@@ -114,8 +114,8 @@ def _tehilim_bsky_config():
 
 def _gilgamesh_bsky_config():
     description_template = (
-        "מפרסם את עֲלִילוֹת גִּלְגָּמֶשׁ. עכשיו בלוח הָ{}. בוט בהשראת @%s מאת @%s"
-        % (os.environ["GILGAMESH_CREDIT_INSPIRED"], os.environ["GILGAMESH_CREDIT_CREATOR"])
+        "מפרסם את עֲלִילוֹת גִּלְגָּמֶשׁ. עכשיו בלוח הָ{}. בוט בהשראת @%s מאת @owl-fruit.bsky.social"
+        % os.environ["GILGAMESH_CREDIT_INSPIRED"]
     )
     return {
         "handle": os.environ.get("GILGAMESH_BSKY_HANDLE"),

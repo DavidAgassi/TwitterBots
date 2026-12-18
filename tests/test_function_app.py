@@ -35,10 +35,8 @@ def test_disabled_twitter_handlers_keep_their_state_blobs_and_wording():
 
 def test_bluesky_timers_use_dedicated_state_and_credit_env(monkeypatch):
     monkeypatch.setenv("BLOB_CONNECTION_STRING", "UseDevelopmentStorage=true")
-    monkeypatch.setenv("TEHILIM_CREDIT_CREATOR", "david")
     monkeypatch.setenv("TEHILIM_BSKY_HANDLE", "tehilim.bsky.social")
     monkeypatch.setenv("TEHILIM_BSKY_APP_PASSWORD", "abcd-efgh-ijkl-mnop")
-    monkeypatch.setenv("GILGAMESH_CREDIT_CREATOR", "maker")
     monkeypatch.setenv("GILGAMESH_CREDIT_INSPIRED", "insp")
     monkeypatch.setenv("GILGAMESH_BSKY_HANDLE", "gilgamesh.bsky.social")
     monkeypatch.setenv("GILGAMESH_BSKY_APP_PASSWORD", "wxyz-wxyz-wxyz-wxyz")
@@ -61,7 +59,7 @@ def test_bluesky_timers_use_dedicated_state_and_credit_env(monkeypatch):
     assert tehilim["handle"] == "tehilim.bsky.social"
     assert tehilim["app_password"] == "abcd-efgh-ijkl-mnop"
     assert tehilim["description_template"].format("א") == (
-        "מפרסם תהילים להצלת עם ישראל. עכשיו במזמור א'. בוט מאת @david"
+        "מפרסם תהילים להצלת עם ישראל. עכשיו במזמור א'. בוט מאת @owl-fruit.bsky.social"
     )
     assert "מצייץ" not in tehilim["description_template"]
     assert captured["ran"] is True
@@ -72,7 +70,7 @@ def test_bluesky_timers_use_dedicated_state_and_credit_env(monkeypatch):
     assert gilgamesh["handle"] == "gilgamesh.bsky.social"
     assert gilgamesh["custom_numbers_path"].endswith("heb_numbers.json")
     assert gilgamesh["description_template"].format("רִאשׁוֹן") == (
-        "מפרסם את עֲלִילוֹת גִּלְגָּמֶשׁ. עכשיו בלוח הָרִאשׁוֹן. בוט בהשראת @insp מאת @maker"
+        "מפרסם את עֲלִילוֹת גִּלְגָּמֶשׁ. עכשיו בלוח הָרִאשׁוֹן. בוט בהשראת @insp מאת @owl-fruit.bsky.social"
     )
     assert "מצייץ" not in gilgamesh["description_template"]
 
