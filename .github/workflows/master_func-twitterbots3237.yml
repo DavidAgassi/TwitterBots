@@ -37,7 +37,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r AzureFunctions/requirements.txt
 
-      # Optional: Add step to run tests here
+      - name: Run unit tests
+        run: |
+          pip install pytest
+          python -m pytest tests -q
 
       - name: Zip artifact for deployment
         run: cd AzureFunctions && zip ../release.zip ./* -r
