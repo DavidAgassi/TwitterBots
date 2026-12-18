@@ -5,15 +5,16 @@ import datetime
 import azure.functions as func
 from bot_engines.sequential_content_bot import SequentialContentBot
 from bot_engines.constant_phrase_bot import ConstantPhraseBot
+from bot_engines.bluesky_sequential_bot import BlueskySequentialBot
 from zoneinfo import ZoneInfo
 
 # Initialize the function app.
 # Twitter/X entry points are not registered. The Functions host indexes only
-# triggers applied to this `app` object, so after deploy no timer runs, nothing
-# is posted to Twitter/X, and the anonymous BiBi killswitch/override route is
-# not exposed. The handlers below stay undecorated so the config and call
-# pattern can be copied for the Bluesky migration. Bot engines, data files,
-# and blob state handling are unchanged.
+# triggers applied to this `app` object, so nothing is posted to Twitter/X and
+# the anonymous BiBi killswitch/override route is not exposed. Tehilim and
+# Gilgamesh post to Bluesky on the timers below. DidBiBiQuitToday and NoBot
+# are not migrated. The undecorated Twitter handlers, their engines, data
+# files, and Twitter state blob names stay as they are.
 app = func.FunctionApp()
 
 # Israel timezone for BiBi bot
@@ -78,6 +79,79 @@ def gilgamesh_timer(mytimer: func.TimerRequest) -> None:
     }
 
     bot = SequentialContentBot(config)
+    bot.run()
+
+
+# =============================================================================
+# Bluesky — Tehilim and Gilgamesh only
+# Staggered every 6 hours so the two accounts do not post in the same minute.
+# Bios say "מפרסם" where the Twitter bios said "מצייץ".
+# The creator credit is David's Bluesky handle, not the X handle @owl_fruit.
+# =============================================================================
+
+def _tehilim_bsky_config():
+    # Chapter label is filled later with str.format. The creator credit is fixed.
+    description_template = (
+        "מפרסם תהילים להצלת עם ישראל. עכשיו במזמור {}'. בוט מאת @owl-fruit.bsky.social"
+    )
+    return {
+        "handle": os.environ.get("TEHILIM_BSKY_HANDLE"),
+        "app_password": os.environ.get("TEHILIM_BSKY_APP_PASSWORD"),
+        "handle_env": "TEHILIM_BSKY_HANDLE",
+        "password_env": "TEHILIM_BSKY_APP_PASSWORD",
+        "bot_label": "Tehilim",
+        "blob_connection_string": os.environ["BLOB_CONNECTION_STRING"],
+        "state_blob_name": "tehilim_bsky_state.json",
+        "content_file_path": os.path.join(os.path.dirname(__file__), "Data", "parsed_tehilim.json"),
+        "minor_list_key": "verses",
+        "text_key": "verse_text",
+        "major_label_key": "chapter_heb_ind",
+        "minor_label_key": "verse_heb_ind",
+        "template": "{}\n~ {}', {}'",
+        "description_template": description_template,
+    }
+
+
+def _gilgamesh_bsky_config():
+    description_template = (
+        "מפרסם את עֲלִילוֹת גִּלְגָּמֶשׁ. עכשיו בלוח הָ{}. בוט בהשראת @%s מאת @owl-fruit.bsky.social"
+        % os.environ["GILGAMESH_CREDIT_INSPIRED"]
+    )
+    return {
+        "handle": os.environ.get("GILGAMESH_BSKY_HANDLE"),
+        "app_password": os.environ.get("GILGAMESH_BSKY_APP_PASSWORD"),
+        "handle_env": "GILGAMESH_BSKY_HANDLE",
+        "password_env": "GILGAMESH_BSKY_APP_PASSWORD",
+        "bot_label": "Gilgamesh",
+        "blob_connection_string": os.environ["BLOB_CONNECTION_STRING"],
+        "state_blob_name": "gilgamesh_bsky_state.json",
+        "content_file_path": os.path.join(os.path.dirname(__file__), "Data", "parsed_gilgamesh.json"),
+        "minor_list_key": "lines",
+        "text_key": "line_text",
+        "major_label_key": "tablet_heb_ind",
+        "custom_numbers_path": os.path.join(os.path.dirname(__file__), "Data", "heb_numbers.json"),
+        "template": "{}\n\n~ לוּחַ {} שׁוּרָה {}.",
+        "description_template": description_template,
+    }
+
+
+@app.timer_trigger(schedule="0 0 */6 * * *", arg_name="mytimer", run_on_startup=False)
+def tehilim_bsky_timer(mytimer: func.TimerRequest) -> None:
+    """Post the next Tehilim verse at 00:00, 06:00, 12:00, and 18:00 UTC."""
+    utc_timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    logging.info("Tehilim Bluesky timer trigger function ran at %s", utc_timestamp)
+
+    bot = BlueskySequentialBot(_tehilim_bsky_config())
+    bot.run()
+
+
+@app.timer_trigger(schedule="0 0 3-23/6 * * *", arg_name="mytimer", run_on_startup=False)
+def gilgamesh_bsky_timer(mytimer: func.TimerRequest) -> None:
+    """Post the next Gilgamesh line at 03:00, 09:00, 15:00, and 21:00 UTC."""
+    utc_timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    logging.info("Gilgamesh Bluesky timer trigger function ran at %s", utc_timestamp)
+
+    bot = BlueskySequentialBot(_gilgamesh_bsky_config())
     bot.run()
 
 

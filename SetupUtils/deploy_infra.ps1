@@ -44,7 +44,8 @@ $connString = az storage account show-connection-string --name $storageAccount -
 
 # Configure App Settings
 Write-Host "Configuring App Settings..."
-# Note: You need to fill in your Twitter secrets here or in the portal later
+# Bluesky handle/app-password values are placeholders until those accounts exist.
+# Twitter keys stay in the list because the disabled handlers still read them.
 $settings = @(
     "BLOB_CONNECTION_STRING=$connString",
     "TEHILIM_CONSUMER_KEY=PLACEHOLDER",
@@ -58,6 +59,10 @@ $settings = @(
     "GILGAMESH_ACCESS_TOKEN_SECRET=PLACEHOLDER",
     "GILGAMESH_CREDIT_CREATOR=PLACEHOLDER",
     "GILGAMESH_CREDIT_INSPIRED=PLACEHOLDER",
+    "TEHILIM_BSKY_HANDLE=<your-tehilim-handle>.bsky.social",
+    "TEHILIM_BSKY_APP_PASSWORD=<your-tehilim-app-password>",
+    "GILGAMESH_BSKY_HANDLE=<your-gilgamesh-handle>.bsky.social",
+    "GILGAMESH_BSKY_APP_PASSWORD=<your-gilgamesh-app-password>",
     "BIBI_QUIT_CONSUMER_KEY=PLACEHOLDER",
     "BIBI_QUIT_CONSUMER_SECRET=PLACEHOLDER",
     "BIBI_QUIT_ACCESS_TOKEN=PLACEHOLDER",
@@ -79,4 +84,4 @@ Write-Host "  func azure functionapp publish $functionApp"
 Write-Host ""
 Write-Host "Or push to main branch - GitHub Actions will deploy automatically."
 Write-Host ""
-Write-Host "IMPORTANT: Go to the Azure Portal and update the Twitter API keys in the Function App Configuration."
+Write-Host "IMPORTANT: Tehilim and Gilgamesh post to Bluesky. In the Function App configuration, replace TEHILIM_BSKY_HANDLE, TEHILIM_BSKY_APP_PASSWORD, GILGAMESH_BSKY_HANDLE, and GILGAMESH_BSKY_APP_PASSWORD (Bluesky handle plus an app password). Also set GILGAMESH_CREDIT_INSPIRED (the בהשראת credit). Both Bluesky bios credit @owl-fruit.bsky.social in the מאת line. Until the Bluesky handle and app password are real, the timers log an error and skip the post. Twitter keys are unused while those functions stay unregistered."
