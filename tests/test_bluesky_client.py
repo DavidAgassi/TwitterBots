@@ -21,17 +21,6 @@ class _Response:
         self.content = content
 
 
-def _missing_profile_error():
-    return BadRequestError(
-        _Response(
-            {
-                "error": "InvalidRequest",
-                "message": "Could not locate record: at://did:plc:test/app.bsky.actor.profile/self",
-            }
-        )
-    )
-
-
 def test_unconfigured_credentials():
     assert is_unconfigured_credential(None)
     assert is_unconfigured_credential("")
@@ -147,23 +136,47 @@ def test_profile_update_preserves_dict_and_dotdict_fields():
         assert data.swap_record == "cid-1"
 
 
-def test_missing_profile_is_created_without_swap_record():
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(
+            BadRequestError(
+                _Response(
+                    {
+                        "error": "InvalidRequest",
+                        "message": "Could not locate record: at://did:plc:test/app.bsky.actor.profile/self",
+                    }
+                )
+            ),
+            id="http-400-could-not-locate-record",
+        ),
+        pytest.param(
+            BadRequestError(_Response({"error": "InvalidRequest", "message": "Invalid swap"})),
+            id="http-400-other",
+        ),
+        pytest.param(RuntimeError("transport failure"), id="other-error"),
+    ],
+)
+def test_profile_update_raises_on_get_record_error_without_put(error):
+    """A failed read must not create or replace the profile.
+
+    Both accounts already have avatar, banner, display name, and an
+    Automation label. put_record of a bare record would wipe them, including
+    when get_record returns HTTP 400 "Could not locate record".
+    """
     sdk = _logged_in_sdk()
-    sdk.com.atproto.repo.get_record.side_effect = _missing_profile_error()
-    _client(sdk).update_profile_description("ביו חדש")
-
-    data = sdk.com.atproto.repo.put_record.call_args.args[0]
-    assert data.swap_record is None
-    assert data.rkey == PROFILE_RKEY
-    assert data.record.description == "ביו חדש"
-    assert data.collection == PROFILE_COLLECTION
+    sdk.com.atproto.repo.get_record.side_effect = error
+    with pytest.raises(type(error)):
+        _client(sdk).update_profile_description("ביו חדש")
+    sdk.com.atproto.repo.put_record.assert_not_called()
 
 
-def test_other_bad_request_does_not_overwrite_profile():
+def test_profile_update_refuses_put_without_cid():
     sdk = _logged_in_sdk()
-    sdk.com.atproto.repo.get_record.side_effect = BadRequestError(
-        _Response({"error": "InvalidRequest", "message": "Invalid swap"})
+    sdk.com.atproto.repo.get_record.return_value = SimpleNamespace(
+        cid=None,
+        value={"description": "old", "displayName": "שם", "$type": PROFILE_COLLECTION},
     )
-    with pytest.raises(BadRequestError):
+    with pytest.raises(RuntimeError, match="swap_record"):
         _client(sdk).update_profile_description("ביו חדש")
     sdk.com.atproto.repo.put_record.assert_not_called()

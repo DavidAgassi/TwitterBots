@@ -1,7 +1,6 @@
 import logging
 
 from atproto import Client, models
-from atproto.exceptions import BadRequestError
 
 PROFILE_COLLECTION = "app.bsky.actor.profile"
 PROFILE_RKEY = "self"
@@ -44,25 +43,6 @@ def is_unconfigured_credential(value):
     return any(fragment in lowered for fragment in _PLACEHOLDER_FRAGMENTS)
 
 
-def _is_missing_profile(exc):
-    """True only for the getRecord 'record does not exist' response.
-
-    Any other BadRequest must not be treated as an empty profile, or a put
-    without swap_record could replace a record that is still there.
-    """
-    chunks = [str(exc)]
-    response = getattr(exc, "response", None)
-    content = getattr(response, "content", None)
-    if isinstance(content, dict):
-        chunks.append(str(content.get("error", "")))
-        chunks.append(str(content.get("message", "")))
-    elif content is not None:
-        chunks.append(str(getattr(content, "error", "")))
-        chunks.append(str(getattr(content, "message", "")))
-    text = " ".join(chunks).lower()
-    return "could not locate record" in text or "record not found" in text
-
-
 def _account_did(client):
     me = getattr(client, "me", None)
     did = getattr(me, "did", None) if me is not None else None
@@ -99,11 +79,13 @@ def _record_with_description(value, description):
 
 
 class BlueskyClient:
-    """Thin wrapper around atproto.Client for one bot account.
+    """atproto.Client wrapper for one bot account.
 
-    Login uses the handle and an app password. Posts are Hebrew. Profile
-    updates read app.bsky.actor.profile (rkey 'self') and write it back with
-    com.atproto.repo.put_record, passing swap_record when the record exists.
+    Posts are Hebrew. The profile bio is an in-place edit of the existing
+    app.bsky.actor.profile record (rkey "self"), written back with
+    swap_record. A failed read is never turned into a new record: both
+    accounts already have an avatar, banner, display name, and Automation
+    label, and a bare profile would wipe them.
     """
 
     def __init__(self, handle, app_password, sdk_client=None):
@@ -126,41 +108,32 @@ class BlueskyClient:
         return client.send_post(text=text, langs=["he"])
 
     def update_profile_description(self, description):
+        """Set description on the current profile and keep every other field.
+
+        get_record errors, including HTTP 400 "Could not locate record",
+        propagate and put_record is not called. The write always passes
+        swap_record so it cannot replace the configured profile.
+        """
         client = self._ensure_session()
         did = _account_did(client)
-        params = models.ComAtprotoRepoGetRecord.Params(
-            repo=did,
-            collection=PROFILE_COLLECTION,
-            rkey=PROFILE_RKEY,
+        current = client.com.atproto.repo.get_record(
+            models.ComAtprotoRepoGetRecord.Params(
+                repo=did,
+                collection=PROFILE_COLLECTION,
+                rkey=PROFILE_RKEY,
+            )
         )
-        try:
-            current = client.com.atproto.repo.get_record(params)
-        except BadRequestError as exc:
-            if not _is_missing_profile(exc):
-                raise
-            current = None
-            logging.info("Bluesky profile record is missing; creating one")
-
-        if current is None:
-            record = models.AppBskyActorProfile.Record(description=description)
-            swap_record = None
-        else:
-            record = _record_with_description(current.value, description)
-            swap_record = current.cid
-            if not swap_record:
-                logging.warning(
-                    "Bluesky profile record has no CID; updating description without swap_record"
-                )
-
-        data_kwargs = {
-            "repo": did,
-            "collection": PROFILE_COLLECTION,
-            "rkey": PROFILE_RKEY,
-            "record": record,
-        }
-        if swap_record:
-            data_kwargs["swap_record"] = swap_record
-
+        cid = current.cid
+        if not cid:
+            raise RuntimeError(
+                "Bluesky profile record has no CID; refusing to put without swap_record"
+            )
         return client.com.atproto.repo.put_record(
-            models.ComAtprotoRepoPutRecord.Data(**data_kwargs)
+            models.ComAtprotoRepoPutRecord.Data(
+                repo=did,
+                collection=PROFILE_COLLECTION,
+                rkey=PROFILE_RKEY,
+                record=_record_with_description(current.value, description),
+                swap_record=cid,
+            )
         )
